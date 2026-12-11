@@ -5,136 +5,171 @@
 # installatie af, pas dan de entity_id's aan (zie README > Entity ID's).
 #
 # Benodigde HACS frontend-kaarten:
-#   - mushroom (custom:mushroom-template-card, custom:mushroom-chips-card)
-#   - stack-in-card
-#   - card-mod
-#   - timer-bar-card
+#   - button-card   (kop en voetregel)
+#   - mushroom      (statuschips)
+#   - stack-in-card (één kaart)
+#   - card-mod      (randen/padding)
+#   - timer-bar-card (voortgangsbalk)
 #
 # Plak deze kaart via Dashboard bewerken > Kaart toevoegen > Handmatig.
 
-type: custom:stack-in-card
+type: "custom:stack-in-card"
 mode: vertical
 cards:
-  # ── Kop: programma + status/eindtijd ────────────────────────────────────────
-  - type: custom:mushroom-template-card
-    primary: |
-      {% set program_map = {
-        'Dishcare.Dishwasher.Program.Auto2': 'Auto 45-65°',
-        'Dishcare.Dishwasher.Program.Eco50': 'Eco 50°',
-        'Dishcare.Dishwasher.Program.Intensive70': 'Intensive 70°',
-        'Dishcare.Dishwasher.Program.Quick65': 'Quick 65°',
-        'Dishcare.Dishwasher.Program.Quick45': 'Quick 45°',
-        'Dishcare.Dishwasher.Program.PreRinse': 'Pre-Rinse',
-        'Dishcare.Dishwasher.Program.Silent': 'Silent',
-        'Dishcare.Dishwasher.Program.Normal65': 'Normal 65°'
-      } %}
-      {% set active = states('sensor.dishwasher_active_program') %}
-      {% set selected = states('select.dishwasher_programs') %}
-      {% set empty = ['unavailable', 'unknown', 'none', ''] %}
-      {% set raw = active if active not in empty else selected %}
-      {% if raw in empty %}
-        Bosch Dishwasher
-      {% else %}
-        {{ program_map.get(raw, raw.split('.')[-1]) }}
-      {% endif %}
-    secondary: |
-      {% set op = states('sensor.dishwasher_operation_state') -%}
-      {% set finish = states('sensor.dishwasher_remaining_program_time') -%}
-      {% set empty = ['unavailable', 'unknown', 'none', ''] -%}
-      {% set st = (op.split('.')[-1]) if op not in empty else 'Off' -%}
-      {% if st in ['Run', 'DelayedStart'] -%}
-      {% if finish not in empty -%}
-      {% set ts = as_timestamp(finish) -%}
-      {% set d = ts | timestamp_custom('%Y-%m-%d') -%}
-      Finishes at {{ ts | timestamp_custom('%H:%M') }}{% if d != now().strftime('%Y-%m-%d') %} ({% if d == (now() + timedelta(days=1)).strftime('%Y-%m-%d') %}tomorrow{% else %}{{ ts | timestamp_custom('%d %b') }}{% endif %}){% endif %}
-      {%- else -%}
-      Washing
-      {%- endif -%}
-      {% elif st == 'Finished' -%}
-      Cycle complete
-      {% elif st == 'Pause' -%}
-      Paused
-      {% elif st == 'Ready' -%}
-      Ready
-      {% elif st == 'ActionRequired' -%}
-      Action required
-      {% elif st == 'Error' -%}
-      Error
-      {% else -%}
-      Off
-      {% endif %}
-    icon: mdi:dishwasher
-    icon_color: blue
-    layout: horizontal
-    card_mod:
-      style: |
-        ha-card {
-          border: none;
-          box-shadow: none;
-          background: none;
-          padding: 4px 0 0;
-        }
+  - type: "custom:button-card"
+    entity: sensor.dishwasher_operation_state
+    triggers_update: all
+    show_icon: false
+    show_name: false
+    show_state: false
+    show_label: false
+    tap_action:
+      action: "none"
+    hold_action:
+      action: "none"
+    styles:
+      card:
+        - border: "none"
+        - box-shadow: "none"
+        - background: "none"
+        - padding: "0"
+      grid:
+        - grid-template-areas: "\"i info finish\""
+        - grid-template-columns: 44px 1fr auto
+        - align-items: center
+      custom_fields:
+        i:
+          - justify-self: start
+        info:
+          - justify-self: start
+          - text-align: left
+          - min-width: "0"
+        finish:
+          - justify-self: end
+          - text-align: right
+    custom_fields:
+      i: "<div style=\"width:40px;height:40px;border-radius:50%;background:rgba(var(--rgb-primary-color,26,115,232),.12);display:flex;align-items:center;justify-content:center;\"><ha-icon icon=\"mdi:dishwasher\" style=\"width:22px;height:22px;color:var(--primary-color);\"></ha-icon></div>"
+      info: |-
+        [[[
+          var bad = ['unavailable', 'unknown', 'none', ''];
+          var map = {
+            'Dishcare.Dishwasher.Program.Auto2': 'Auto 45-65°',
+            'Dishcare.Dishwasher.Program.Eco50': 'Eco 50°',
+            'Dishcare.Dishwasher.Program.Intensive70': 'Intensive 70°',
+            'Dishcare.Dishwasher.Program.Quick65': 'Quick 65°',
+            'Dishcare.Dishwasher.Program.Quick45': 'Quick 45°',
+            'Dishcare.Dishwasher.Program.PreRinse': 'Pre-Rinse',
+            'Dishcare.Dishwasher.Program.Silent': 'Silent',
+            'Dishcare.Dishwasher.Program.Normal65': 'Normal 65°'
+          };
+          var active = states['sensor.dishwasher_active_program'];
+          var selected = states['select.dishwasher_programs'];
+          var raw = (active && !bad.includes(active.state)) ? active.state
+                  : (selected && !bad.includes(selected.state) ? selected.state : '');
+          var program = (raw && !bad.includes(raw)) ? (map[raw] || raw.split('.').pop()) : 'Bosch Dishwasher';
 
-  # ── Voortgangsbalk (verbergt zichzelf als er geen cyclus loopt) ─────────────
-  - type: custom:timer-bar-card
+          var op = states['sensor.dishwasher_operation_state'];
+          var st = (op && !bad.includes(op.state)) ? op.state.split('.').pop() : 'Off';
+          var labels = {
+            Run: 'Washing', Ready: 'Ready', Pause: 'Paused', Finished: 'Cycle complete',
+            DelayedStart: 'Delayed start', ActionRequired: 'Action required',
+            Error: 'Error', Aborting: 'Stopping', Inactive: 'Off'
+          };
+          var status = labels[st] || st;
+          var p = states['sensor.dishwasher_program_progress'];
+          var pct = p ? parseFloat(p.state) : NaN;
+          if (st === 'Run' && isFinite(pct)) { status += ' · ' + Math.round(pct) + '%'; }
+
+          return `<div style="font-size:17px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${program}</div>
+                  <div style="font-size:13px;color:var(--secondary-text-color);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${status}</div>`;
+        ]]]
+      finish: |-
+        [[[
+          var bad = ['unavailable', 'unknown', 'none', ''];
+          var rem = states['sensor.dishwasher_remaining_program_time'];
+          if (!rem || bad.includes(rem.state)) { return ''; }
+          var d = new Date(rem.state);
+          if (isNaN(d.getTime())) { return ''; }
+          var now = new Date();
+          var hh = String(d.getHours()).padStart(2, '0');
+          var mm = String(d.getMinutes()).padStart(2, '0');
+          var label = 'finish';
+          if (d.toDateString() !== now.toDateString()) {
+            var tomorrow = new Date(now.getTime() + 86400000);
+            label = 'finish · ' + (d.toDateString() === tomorrow.toDateString()
+              ? 'tomorrow'
+              : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+          }
+          return `<div style="font-size:22px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;">${hh}:${mm}</div>
+                  <div style="font-size:11px;color:var(--secondary-text-color);margin-top:2px;">${label}</div>`;
+        ]]]
+  - type: "custom:timer-bar-card"
     entity: sensor.dishwasher_operation_state
     active_state:
       - BSH.Common.EnumType.OperationState.Run
-      - BSH.Common.EnumType.OperationState.DelayedStart
-    pause_state:
-      - BSH.Common.EnumType.OperationState.Pause
     end_time:
       entity: sensor.dishwasher_remaining_program_time
     layout: full_row
-    text_width: 0px          # eigen aftelling uit; de eindtijd staat in de kop
-    format: hm
+    text_width: 0px
     bar_height: 8px
     bar_radius: 4px
-    bar_foreground: '#5E8FCC'
+    bar_foreground: "#5E8FCC"
     bar_background: var(--divider-color)
-    translations:
-      BSH.Common.EnumType.OperationState.Ready: Ready
-      BSH.Common.EnumType.OperationState.Run: Washing
-      BSH.Common.EnumType.OperationState.Pause: Paused
-      BSH.Common.EnumType.OperationState.Finished: Finished
-      BSH.Common.EnumType.OperationState.Inactive: 'Off'
-      BSH.Common.EnumType.OperationState.DelayedStart: Delayed
-      BSH.Common.EnumType.OperationState.ActionRequired: Action needed
-      BSH.Common.EnumType.OperationState.Error: Error
     card_mod:
-      style: |
-        ha-card {
-          border: none;
-          box-shadow: none;
-          background: none;
-          padding: 6px 0 0;
-        }
-
-  # ── Chips: deur, status/start-stop, aan-uit, 23:00, voortgang ──────────────
-  - type: custom:mushroom-chips-card
+      style: "ha-card { border: none; box-shadow: none; background: none; padding: 12px 0 0; }"
+  - type: "custom:button-card"
+    entity: binary_sensor.dishwasher_bsh_common_status_doorstate
+    triggers_update: all
+    show_icon: false
+    show_name: false
+    show_state: false
+    show_label: false
+    tap_action:
+      action: "none"
+    hold_action:
+      action: "none"
+    styles:
+      card:
+        - border: "none"
+        - box-shadow: "none"
+        - background: "none"
+        - padding: 6px 0 0
+      grid:
+        - grid-template-areas: "\"l r\""
+        - grid-template-columns: 1fr auto
+      custom_fields:
+        l:
+          - justify-self: start
+          - font-size: 12px
+          - color: var(--secondary-text-color)
+        r:
+          - justify-self: end
+          - font-size: 12px
+          - color: var(--secondary-text-color)
+    custom_fields:
+      l: |-
+        [[[
+          var bad = ['unavailable', 'unknown', 'none', ''];
+          var door = states['binary_sensor.dishwasher_bsh_common_status_doorstate'];
+          if (!door || bad.includes(door.state)) { return ''; }
+          return door.state === 'on' ? 'Door open' : 'Door closed';
+        ]]]
+      r: |-
+        [[[
+          var bad = ['unavailable', 'unknown', 'none', ''];
+          var rem = states['sensor.dishwasher_remaining_program_time'];
+          if (!rem || bad.includes(rem.state)) { return ''; }
+          var end = new Date(rem.state).getTime();
+          if (!isFinite(end)) { return ''; }
+          var mins = Math.round((end - Date.now()) / 60000);
+          if (mins <= 0) { return ''; }
+          var h = Math.floor(mins / 60), m = mins % 60;
+          return h > 0 ? h + ' h ' + m + ' min left' : m + ' min left';
+        ]]]
+  - type: "custom:mushroom-chips-card"
     chips:
       - type: template
-        icon: |
-          {% if is_state('binary_sensor.dishwasher_bsh_common_status_doorstate', 'on') %}
-            mdi:door-open
-          {% else %}
-            mdi:door-closed
-          {% endif %}
-        icon_color: |
-          {% if is_state('binary_sensor.dishwasher_bsh_common_status_doorstate', 'on') %}
-            orange
-          {% else %}
-            grey
-          {% endif %}
-        content: |
-          {% if is_state('binary_sensor.dishwasher_bsh_common_status_doorstate', 'on') %}
-            Open
-          {% else %}
-            Closed
-          {% endif %}
-
-      - type: template
-        icon: |
+        icon: |-
           {% set state_map = {
             'BSH.Common.EnumType.OperationState.Run': 'Run',
             'BSH.Common.EnumType.OperationState.Pause': 'Pause',
@@ -145,10 +180,7 @@ cards:
             'BSH.Common.EnumType.OperationState.ActionRequired': 'Action Required',
             'BSH.Common.EnumType.OperationState.Aborting': 'Aborting',
             'BSH.Common.EnumType.OperationState.Error': 'Error'
-          } %}
-          {% set raw_state = states('sensor.dishwasher_operation_state') %}
-          {% set state = state_map.get(raw_state, raw_state) %}
-          {% if state == 'Run' %}
+          } %} {% set raw_state = states('sensor.dishwasher_operation_state') %} {% set state = state_map.get(raw_state, raw_state) %} {% if state == 'Run' %}
             mdi:play-circle
           {% elif state == 'Pause' %}
             mdi:pause-circle
@@ -165,7 +197,7 @@ cards:
           {% else %}
             mdi:power
           {% endif %}
-        icon_color: |
+        icon_color: |-
           {% set state_map = {
             'BSH.Common.EnumType.OperationState.Run': 'Run',
             'BSH.Common.EnumType.OperationState.Pause': 'Pause',
@@ -176,10 +208,7 @@ cards:
             'BSH.Common.EnumType.OperationState.ActionRequired': 'Action Required',
             'BSH.Common.EnumType.OperationState.Aborting': 'Aborting',
             'BSH.Common.EnumType.OperationState.Error': 'Error'
-          } %}
-          {% set raw_state = states('sensor.dishwasher_operation_state') %}
-          {% set state = state_map.get(raw_state, raw_state) %}
-          {% if state == 'Run' %}
+          } %} {% set raw_state = states('sensor.dishwasher_operation_state') %} {% set state = state_map.get(raw_state, raw_state) %} {% if state == 'Run' %}
             green
           {% elif state == 'Pause' %}
             orange
@@ -194,7 +223,7 @@ cards:
           {% else %}
             grey
           {% endif %}
-        content: |
+        content: |-
           {% set state_map = {
             'BSH.Common.EnumType.OperationState.Run': 'Run',
             'BSH.Common.EnumType.OperationState.Pause': 'Pause',
@@ -205,29 +234,26 @@ cards:
             'BSH.Common.EnumType.OperationState.ActionRequired': 'Action Required',
             'BSH.Common.EnumType.OperationState.Aborting': 'Aborting',
             'BSH.Common.EnumType.OperationState.Error': 'Error'
-          } %}
-          {% set raw_state = states('sensor.dishwasher_operation_state') %}
-          {{ state_map.get(raw_state, raw_state) }}
+          } %} {% set raw_state = states('sensor.dishwasher_operation_state') %} {{ state_map.get(raw_state, raw_state) }}
         tap_action:
           action: perform-action
-          perform_action: script.turn_on
           target:
             entity_id: script.dishwasher_smart_toggle
+          perform_action: script.turn_on
         double_tap_action:
           action: perform-action
-          perform_action: button.press
           target:
             entity_id: button.dishwasher_start_pause
-
+          perform_action: button.press
       - type: template
-        icon: mdi:power
-        icon_color: |
+        icon: "mdi:power"
+        icon_color: |-
           {% if is_state('switch.dishwasher_power', 'on') %}
             green
           {% else %}
             grey
           {% endif %}
-        content: |
+        content: |-
           {% if is_state('switch.dishwasher_power', 'on') %}
             On
           {% else %}
@@ -235,46 +261,34 @@ cards:
           {% endif %}
         tap_action:
           action: perform-action
-          perform_action: switch.toggle
           target:
             entity_id: switch.dishwasher_power
-
+          perform_action: switch.toggle
       - type: template
-        icon: mdi:clock-start
-        icon_color: |
+        icon: "mdi:clock-start"
+        icon_color: |-
           {% if states('sensor.dishwasher_operation_state') == 'BSH.Common.EnumType.OperationState.DelayedStart' %}
             cyan
           {% else %}
             grey
           {% endif %}
-        content: '23:00'
+        content: |-
+          {% if states('sensor.dishwasher_operation_state') == 'BSH.Common.EnumType.OperationState.DelayedStart' %}
+            23:00
+          {% else %}
+            23:00
+          {% endif %}
         tap_action:
           action: perform-action
-          perform_action: script.turn_on
           target:
             entity_id: script.dishwasher_smart_start_23_00
-
-      - type: template
-        content: |
-          {% set progress = states('sensor.dishwasher_program_progress') %}
-          {% if progress in ['unavailable', 'unknown', 'none', ''] %}
-            0%
-          {% else %}
-            {{ progress }}%
-          {% endif %}
+          perform_action: script.turn_on
     alignment: start
     card_mod:
-      style: |
-        ha-card {
-          border: none;
-          box-shadow: none;
-          background: none;
-          padding: 8px 0 0;
-        }
-        mushroom-chips-card { --chip-height: 30px; }
+      style: |-
+
+              ha-card { border: none; box-shadow: none; background: none; padding: 10px 0 0; }
+              mushroom-chips-card { --chip-height: 30px; }
 
 card_mod:
-  style: |
-    ha-card {
-      padding: 14px 16px;
-    }
+  style: "ha-card { padding: 14px 16px; }"

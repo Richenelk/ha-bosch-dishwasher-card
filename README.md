@@ -3,22 +3,23 @@
 Een compacte Lovelace-kaart voor je Bosch/Siemens vaatwasser via de **Home Connect Alt** integratie: programma, status, eindtijd, voortgangsbalk en bediening in één kaart.
 
 ```
-┌──────────────────────────────────────────────┐
-│  🍽  Auto 45-65°                             │
-│      Finishes at 01:52 (tomorrow)            │
-│  ▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░    │
-│  ( Closed ) ( Delayed ) ( On ) ( 23:00 ) (0%)│
-└──────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────┐
+│  (🍽)  Auto 45-65°                            01:52 │
+│         Washing · 42%                finish·tomorrow│
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  │
+│  Door closed                        1 h 24 min left │
+│  ( Washing ) ( On ) ( 23:00 )                       │
+└────────────────────────────────────────────────────┘
 ```
 
 ## ✨ Functies
 
-- **Programmanaam** — het actieve programma, of het geselecteerde programma als er nog niets loopt
-- **Eindtijd** — `Finishes at HH:MM`, met `(tomorrow)` als de cyclus over middernacht loopt
-- **Voortgangsbalk** — `timer-bar-card`, telt mee tijdens de cyclus en verdwijnt als er niets loopt
-- **Statuschips** — deur open/dicht, operation state, aan/uit, 23:00 daluren-start en voortgang
-- **Bediening** — tik op de statuschip om te starten/stoppen, dubbeltik voor start/pauze
-- **Mobielvriendelijk** — werkt met de Mushroom-opmaak en je eigen theme
+- **Kopregel** — icoon in een getinte cirkel, programmanaam en status (`Washing · 42%`, `Ready`, `Delayed start`, ...)
+- **Eindtijd rechts** — groot `HH:MM` met `finish` / `finish · tomorrow` als de cyclus over middernacht loopt
+- **Voortgangsbalk** — `timer-bar-card`, telt mee zolang de cyclus loopt
+- **Voetregel** — deurstand links, resterende tijd rechts (`1 h 24 min left`)
+- **Bediening** — tik op de statuschip om te starten/stoppen, dubbeltik voor start/pauze, plus aan/uit en de 23:00 daluren-start
+- **Thema-vriendelijk** — gebruikt `--primary-color`, `--secondary-text-color` en `--divider-color`, dus werkt in licht en donker
 
 ## 📋 Vereisten
 
@@ -32,8 +33,9 @@ Een compacte Lovelace-kaart voor je Bosch/Siemens vaatwasser via de **Home Conne
 
 | Kaart | Gebruikt voor |
 |---|---|
-| [Mushroom](https://github.com/piitaya/lovelace-mushroom) | `mushroom-template-card`, `mushroom-chips-card` |
-| [stack-in-card](https://github.com/custom-cards/stack-in-card) | de drie onderdelen als één kaart |
+| [button-card](https://github.com/custom-cards/button-card) | kopregel (icoon, programma, eindtijd) en voetregel |
+| [Mushroom](https://github.com/piitaya/lovelace-mushroom) | `mushroom-chips-card` |
+| [stack-in-card](https://github.com/custom-cards/stack-in-card) | alle onderdelen als één kaart |
 | [card-mod](https://github.com/thomasloven/lovelace-card-mod) | randen/padding weghalen |
 | [timer-bar-card](https://github.com/rianadon/timer-bar-card) | de voortgangsbalk |
 
@@ -109,25 +111,26 @@ In `dishwasher-smart-start-script.yaml`:
 
 ## 🧠 Hoe het werkt
 
-**Status en eindtijd.** De tweede regel wordt uit de operation state afgeleid:
+**Status en eindtijd.** De statusregel onder het programma komt uit de operation state; de eindtijd staat rechts in de kop:
 
-| Operation state | Regel |
-|---|---|
-| `Run`, `DelayedStart` | `Finishes at HH:MM` uit `sensor.dishwasher_remaining_program_time` |
-| `Finished` | Cycle complete |
-| `Pause` | Paused |
-| `Ready` | Ready |
-| `ActionRequired` / `Error` | Action required / Error |
-| anders | Off |
+| Operation state | Statusregel | Eindtijd rechts |
+|---|---|---|
+| `Run` | `Washing · NN%` | `HH:MM` + `finish` |
+| `DelayedStart` | `Delayed start` | `HH:MM` + `finish` |
+| `Finished` | Cycle complete | (leeg) |
+| `Pause` | Paused | (leeg) |
+| `Ready` | Ready | (leeg) |
+| `ActionRequired` / `Error` | Action required / Error | (leeg) |
+| anders | Off | (leeg) |
 
-De eindtijd komt uit `RemainingProgramTime`, dat de vaatwasser als **timestamp** levert. Daarom is er geen extra template-sensor meer nodig.
+De eindtijd komt uit `RemainingProgramTime`, dat de vaatwasser als **timestamp** levert. Daarom is er geen extra template-sensor meer nodig. De voetregel rekent daar de resterende tijd uit (`1 h 24 min left`).
 
 **Waarom sommige sensoren `unavailable` zijn.** Home Connect Alt maakt de programmasensoren (`program_progress`, `remaining_program_time`, `active_program`) alleen aan als er een programma geladen is. Staat de vaatwasser uit, dan meldt Home Assistant "no longer being provided" — dat is normaal en ze komen terug bij de volgende cyclus. Verwijder ze dus niet.
 
 ## 🐛 Probleemoplossing
 
 **De kaart toont niets / "Custom element doesn't exist"**
-Controleer of alle vier HACS-kaarten geïnstalleerd zijn en of de resource-URL's bestaan (Instellingen → Dashboards → Bronnen).
+Controleer of alle vijf HACS-kaarten geïnstalleerd zijn en of de resource-URL's bestaan (Instellingen → Dashboards → Bronnen).
 
 **Er staat `BSH.Common.EnumType.OperationState...` in de kaart**
 Dan gebruik je de officiële Home Connect integratie in plaats van Alt, of je entiteiten hebben andere namen. Zie de tabel hierboven.
@@ -144,4 +147,4 @@ Vrij te gebruiken en aan te passen voor persoonlijk gebruik.
 
 ## 🗒 Changelog
 
-- **2026-12** — Kaart herbouwd op Home Connect Alt: `timer-bar-card` in plaats van `entity-progress-card`/`bar-card`, eindtijd als `HH:MM` met `(tomorrow)`, statuschips en compactere opmaak. `template.yaml` (minutes-sensor) en het losse start-script zijn vervallen; de 23:00-automatisering zit in de twee scripts hierboven.
+- **2026-12** — Nieuwe opzet: kopregel met programma, status en een grote eindtijd (`HH:MM` + `tomorrow`), `timer-bar-card` als voortgangsbalk, voetregel met deurstand en resterende tijd, en drie statuschips. Gebouwd op Home Connect Alt; `template.yaml` (minutes-sensor), het losse start-script en de ongerelateerde Sonoff-automatisering zijn verwijderd.
